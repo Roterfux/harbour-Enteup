@@ -9,6 +9,7 @@ import Sailfish.Silica 1.0
 //                     best of this month in earlier years
 //   mode "duplicates" photos stored more than once, grouped (the copy that stays first)
 //   mode "trash"      Ente's trash
+//   mode "search"     what matches the words and the filter (the Search tab)
 // A few photos of a day show as big tiles (videos 3 x 2 or 2 x 3 by their shape); the
 // topmost big video wholly in view plays silently.
 // Selection: the button at the top left, "Select" in the pull-down menu, or press and hold
@@ -23,7 +24,12 @@ Page {
     property bool shared: false         // an album shared with the user: only saving
     property string title: mode === "memories" ? qsTr("Memories")
                          : mode === "duplicates" ? qsTr("Duplicates")
-                         : mode === "trash" ? qsTr("Ente's trash") : qsTr("Photos in Ente")
+                         : mode === "trash" ? qsTr("Ente's trash")
+                         : mode === "search" ? qsTr("Search") : qsTr("Photos")
+    property string query: ""           // mode "search": the words ...
+    property string filter: ""          // ... and "", "photo", "video" or "favorite"
+    // which tab of the bottom bar this page is (-1: none, a page further in)
+    readonly property int tabIndex: mode === "search" ? 2 : timeline ? 0 : -1
     property real clipId: 0             // the big video tile playing now
     property int memoryIndex: -1        // mode "memories": only this one (-1 = all)
     property var covers: []             // the timeline: memories as title pictures on top
@@ -54,12 +60,15 @@ Page {
 
     function load() {
         var call = trash ? "cloud_trash_rows" : mode === "memories" ? "cloud_memories"
-                 : dups ? "cloud_duplicates" : "cloud_rows"
+                 : dups ? "cloud_duplicates" : mode === "search" ? "cloud_search" : "cloud_rows"
         var args = mode === "memories" ? [columns, memoryIndex]
+                 : mode === "search" ? [query, filter, columns]
                  : mode !== "" ? [columns] : [albumId, columns]
+        var asked = query + "\n" + filter
         if (timeline)
             app.call("cloud_memory_covers", [], function (found) { page.covers = found })
         app.call(call, args, function (found) {
+            if (asked !== page.query + "\n" + page.filter) return     // typed on meanwhile
             page.rows = found
             var ids = []
             for (var i = 0; i < found.length; ++i) {
@@ -109,15 +118,6 @@ Page {
             }
         }
         selectionRevision += 1
-    }
-
-    function openFavorites() {
-        app.call("cloud_favorites", [], function (found) {
-            if (!found.id) { page.notice = qsTr("No favorites yet: tap the heart on a photo"); return }
-            pageStack.push(Qt.resolvedUrl("CloudPage.qml"),
-                           { app: page.app, albumId: found.id, albumType: "favorites",
-                             title: qsTr("Favorites") })
-        })
     }
 
     function readTrash() {
@@ -233,6 +233,13 @@ Page {
     }
 
     onColumnsChanged: if (loaded) load()
+    onQueryChanged: searchTimer.restart()
+    onFilterChanged: load()
+    Timer {
+        id: searchTimer
+        interval: 300           // once the typing stops
+        onTriggered: page.load()
+    }
     Component.onCompleted: {
         load()
         if (trash) readTrash()
@@ -326,8 +333,9 @@ Page {
     SilicaListView {
         id: view
         anchors { left: parent.left; right: parent.right; top: parent.top
-                  bottom: selectionBar.visible ? selectionBar.top : parent.bottom }
-        clip: selectionBar.visible
+                  bottom: selectionBar.visible ? selectionBar.top : navBar.top }
+        clip: selectionBar.visible || navBar.visible
+        currentIndex: -1        // or the list takes the focus from the search field
         model: page.rows
         cacheBuffer: page.height        // thumbnails a screen ahead are asked for already
         onContentYChanged: clipTimer.restart()
@@ -338,36 +346,14 @@ Page {
             enabled: page.working === ""
             MenuItem {
                 visible: page.albumId === 0 && page.mode === "" && !page.selecting
-                text: qsTr("Albums")
-                onClicked: pageStack.push(Qt.resolvedUrl("CloudAlbumsPage.qml"), { app: page.app })
-            }
-            MenuItem {
-                visible: page.albumId === 0 && page.mode === "" && !page.selecting
-                text: qsTr("Favorites")
-                onClicked: page.openFavorites()
-            }
-            MenuItem {
-                visible: page.albumId === 0 && page.mode === "" && !page.selecting
                 text: qsTr("Memories")
                 onClicked: pageStack.push(Qt.resolvedUrl("CloudPage.qml"),
                                           { app: page.app, mode: "memories" })
             }
             MenuItem {
-                visible: page.albumId === 0 && page.mode === "" && !page.selecting
-                text: qsTr("Duplicates")
-                onClicked: pageStack.push(Qt.resolvedUrl("CloudPage.qml"),
-                                          { app: page.app, mode: "duplicates" })
-            }
-            MenuItem {
                 visible: page.dups && view.count > 0
                 text: qsTr("Select extra copies")
                 onClicked: page.selectExtras()
-            }
-            MenuItem {
-                visible: page.albumId === 0 && page.mode === "" && !page.selecting
-                text: qsTr("Trash")
-                onClicked: pageStack.push(Qt.resolvedUrl("CloudPage.qml"),
-                                          { app: page.app, mode: "trash" })
             }
             MenuItem {
                 visible: page.trash && !page.selecting && view.count > 0
@@ -422,6 +408,37 @@ Page {
                     icon.source: "image://theme/icon-m-select-all"
                     highlighted: page.selecting
                     onClicked: page.selecting ? page.stopSelecting() : page.startSelecting(0)
+                }
+            }
+            SearchField {
+                width: parent.width
+                visible: page.mode === "search"
+                placeholderText: qsTr("Year, month, album, name")
+                inputMethodHints: Qt.ImhNoAutoUppercase
+                onTextChanged: page.query = text
+                EnterKey.iconSource: "image://theme/icon-m-enter-close"
+                EnterKey.onClicked: focus = false
+            }
+            Row {
+                x: Theme.horizontalPageMargin
+                visible: page.mode === "search"
+                Repeater {
+                    model: [{ kind: "", text: qsTr("All") }, { kind: "photo", text: qsTr("Photos") },
+                            { kind: "video", text: qsTr("Videos") },
+                            { kind: "favorite", text: qsTr("Favorites") }]
+                    delegate: BackgroundItem {
+                        width: (page.width - 2 * Theme.horizontalPageMargin) / 4
+                        height: Theme.itemSizeExtraSmall
+                        onClicked: page.filter = modelData.kind
+                        Label {
+                            anchors.centerIn: parent
+                            font.pixelSize: Theme.fontSizeSmall
+                            font.bold: page.filter === modelData.kind
+                            color: page.filter === modelData.kind || parent.highlighted
+                                   ? Theme.highlightColor : Theme.primaryColor
+                            text: modelData.text
+                        }
+                    }
                 }
             }
             Label {
@@ -527,18 +544,29 @@ Page {
         }
         ViewPlaceholder {
             enabled: view.count === 0 && page.loaded && page.working !== "trashsync"
-            text: page.trash ? qsTr("The trash is empty")
+            text: page.mode === "search" ? (page.query === "" && page.filter === ""
+                                            ? qsTr("Search your photos") : qsTr("Nothing found"))
+                  : page.trash ? qsTr("The trash is empty")
                   : page.mode === "memories" ? qsTr("No memories for today yet")
                   : page.dups ? qsTr("No duplicates")
                   : app.cloud.syncing ? qsTr("Reading the list of your photos")
                   : qsTr("No photos")
-            hintText: page.mode !== "" ? ""
+            hintText: page.mode === "search" ? qsTr("For example: nov 2024, or an album")
+                      : page.mode !== "" ? ""
                       : app.cloud.syncing
                         ? qsTr("The first time takes a few minutes for many photos; later only "
                                + "changes are read")
                         : (page.albumId === 0 ? qsTr("Pull down to update") : "")
         }
         VerticalScrollDecorator { }
+    }
+
+    NavBar {
+        id: navBar
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: page.tabIndex >= 0 && !page.selecting && page.app.st.signedIn
+        current: page.tabIndex
+        app: page.app
     }
 
     // While selecting: what to do with the selection

@@ -490,6 +490,53 @@ class Cloud:
         return set(r[0] for r in self._sql("SELECT file FROM members WHERE album=?",
                                            (favorites,)))
 
+    _MONTHS = ("january", "february", "march", "april", "may", "june", "july", "august",
+               "september", "october", "november", "december")
+
+    def search(self, text, kind="", columns=4):
+        """The timeline's files that match, as grid rows. Every word of text must match: a
+        year (2024), a month name (or its start, "nov"), or a part of the file's name, caption
+        or album name. kind: "", "photo", "video" or "favorite". Nothing asked: no rows."""
+        words = str(text).lower().split()
+        if not words and not kind:
+            return []
+        marks = self.favorite_set()
+        albums = {}
+        for file_id, name in self._sql("SELECT m.file, a.name FROM members m JOIN albums a"
+                                       " ON a.id = m.album WHERE a.visibility = ? AND"
+                                       " a.owner = ''", (VISIBLE,)):
+            albums[file_id] = albums.get(file_id, "") + "\n" + (name or "").lower()
+        wanted = []
+        for word in words:
+            year = int(word) if len(word) == 4 and word.isdigit() else 0
+            months = [n + 1 for n, m in enumerate(self._MONTHS)
+                      if len(word) >= 3 and m.startswith(word)]
+            wanted.append((word, year if 1970 <= year <= 2100 else 0, months))
+        found = []
+        for item in self._sql("SELECT f.id, f.taken, f.kind, f.w, f.h, f.title, f.caption"
+                              " FROM files f WHERE f.visibility = ? AND " + self._SHOWN
+                              + " ORDER BY f.taken DESC, f.id DESC", (VISIBLE,)):
+            if (kind == "video" and item[2] != 1 or kind == "photo" and item[2] == 1
+                    or kind == "favorite" and item[0] not in marks):
+                continue
+            about = None
+            t = time.localtime(item[1])
+            for word, year, months in wanted:
+                if year:
+                    if t.tm_year != year:
+                        break
+                    continue
+                if months and t.tm_mon in months:
+                    continue
+                if about is None:
+                    about = "%s\n%s%s" % ((item[5] or "").lower(), (item[6] or "").lower(),
+                                         albums.get(item[0], ""))
+                if word not in about:
+                    break
+            else:
+                found.append(item[:5])
+        return _grid(found, columns, marks)
+
     def on_this_day(self, columns=4, now=None):
         """The timeline's photos taken on today's date in earlier years, newest year first;
         each year's header also carries "ago" (years)."""

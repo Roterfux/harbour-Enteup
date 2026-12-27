@@ -9,8 +9,8 @@ formats Ente's own apps use.
 
 ## Install
 
-Download the `.noarch.rpm` from the [releases](../../releases) and install it on the phone
-(file manager, or `pkcon install-local harbour-enteup-*.noarch.rpm`). It pulls in `libsodium`,
+Download the `.aarch64.rpm` from the [releases](../../releases) and install it on the phone
+(file manager, or `pkcon install-local harbour-enteup-*.aarch64.rpm`). It pulls in `libsodium`,
 `python3-imaging` and PyOtherSide.
 
 ## What it does
@@ -59,7 +59,7 @@ by the user; the password is not kept. "Sign out" removes it with the cached thu
 
     python3 -m unittest discover -s tests      # needs libsodium and python3-pillow
     python3 tools/make_icons.py
-    sh tools/build-rpm.sh                      # -> RPMS/noarch/
+    sh tools/build-rpm.sh                      # -> RPMS/aarch64/
 
 ## License
 

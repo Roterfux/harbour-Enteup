@@ -28,6 +28,15 @@ QtObject {
             ids: [908588095, 908588265, 908588401]
             index: 0
         }
+        CloudPage {
+            id: searchPage
+            app: win.fakeApp
+            mode: "search"
+            width: 540
+            height: 1200
+        }
+        MainPage { id: backupPage; app: win.fakeApp; width: 540; height: 1200 }
+        CloudAlbumsPage { id: albumsPage; app: win.fakeApp; width: 540; height: 1200 }
         FreeUpPage {
             id: freeUp
             app: win.fakeApp
@@ -40,6 +49,8 @@ QtObject {
         property var cloud: ({ syncing: false, albums: 0, albumsDone: 0, fetched: 0, files: 3,
                                synced: 1, error: "", locked: 0 })
         property bool cloudStarted: true
+        property var st: ({ signedIn: true })
+        function goTab(index) { console.log("STEP goTab " + index) }
         property var calls: []
         signal cloudSynced()
         signal photosRemoved()
@@ -59,6 +70,9 @@ QtObject {
                           { t: "r", h: 2, cells: "908588401:1:0:0:0:3:2" },
                           { t: "d", day: 1690000000, n: 1 },
                           { t: "r", h: 1, cells: "596657031:0:0:0:0:1:1" }])
+            if (name === "cloud_search" && callback)
+                callback([{ t: "d", day: 1700000000, n: 1 },
+                          { t: "r", h: 1, cells: "908588095:0:0:0:0:1:1" }])
             if (name === "cloud_memory_covers" && callback)
                 callback([{ kind: "months", ago: 1, day: 1700000000, n: 4, cover: 908588095 },
                           { kind: "best", ago: 2, day: 1690000000, n: 12, of: 80, cover: 596657031 }])
@@ -234,7 +248,13 @@ QtObject {
                 console.log("STEP freeup notice: " + freeUp.notice + " | left "
                             + freeUp.files.length)
                 break
-            case 31: console.log("STEP DONE"); Qt.quit(); break
+            case 31: searchPage.query = "nov"; break
+            case 33:
+                console.log("STEP search tab=" + searchPage.tabIndex + " rows=" + searchPage.rows.length
+                            + " photos tab=" + thePage.tabIndex + " backup=" + backupPage.tabIndex
+                            + " albums=" + albumsPage.tabIndex)
+                break
+            case 34: console.log("STEP DONE"); Qt.quit(); break
             }
         }
     }

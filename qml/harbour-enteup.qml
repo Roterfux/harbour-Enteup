@@ -149,10 +149,30 @@ ApplicationWindow {
                 space = ({ ente: {}, phone: space.phone })
                 spaceAt = 0
             }
+            // signed out while the photos are underneath: back to the sign-in page
+            if (ready && pageStack.find(function (p) { return p.tabIndex === 0 })) goTab(3)
         } else if (!space.ente || space.ente.total === undefined) {
             refreshSpace(false)             // signed in, nothing known yet
         }
         refreshPending()
+    }
+
+    // The bottom bar. Photos is the bottom page and stays (it keeps its place); the other
+    // tabs lie on top of it, so swiping back from them returns to the photos
+    function goTab(index) {
+        var url = Qt.resolvedUrl(["pages/CloudPage.qml", "pages/CloudAlbumsPage.qml",
+                                  "pages/CloudPage.qml", "pages/MainPage.qml"][index])
+        var props = { app: appWindow }
+        if (index === 2) props.mode = "search"
+        var photos = pageStack.find(function (p) { return p.tabIndex === 0 })
+        if (!st.signedIn || !photos)
+            pageStack.replaceAbove(null, url, props, PageStackAction.Immediate)
+        else if (index === 0)
+            pageStack.pop(photos, PageStackAction.Immediate)
+        else if (pageStack.currentPage === photos)
+            pageStack.push(url, props, PageStackAction.Immediate)
+        else
+            pageStack.replaceAbove(photos, url, props, PageStackAction.Immediate)
     }
 
     function cloudSync() {
@@ -309,10 +329,8 @@ ApplicationWindow {
                     appWindow.st = state
                     appWindow.ready = true
                     appWindow.refreshSpace(true)
-                    // signed in: start in the photo browser; back leads to the main page
-                    if (state.signedIn && pageStack.depth === 1)
-                        pageStack.push(Qt.resolvedUrl("pages/CloudPage.qml"), { app: appWindow },
-                                       PageStackAction.Immediate)
+                    // signed in: start in the photos
+                    if (state.signedIn && pageStack.depth === 1) appWindow.goTab(0)
                 })
             })
         }

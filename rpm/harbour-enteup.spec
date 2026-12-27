@@ -1,10 +1,10 @@
+%global debug_package %{nil}
 %{!?_userunitdir:%global _userunitdir /usr/lib/systemd/user}
 Name:       harbour-enteup
 Summary:    Upload photos to Ente
-Version:    0.11.0
-Release:    5
+Version:    0.12.0
+Release:    1
 License:    GPLv3+
-BuildArch:  noarch
 Source0:    %{name}-%{version}.tar.bz2
 
 # UI
@@ -82,6 +82,11 @@ systemctl-user daemon-reload >/dev/null 2>&1 || :
 %{_userunitdir}/timers.target.wants/%{name}-backup.timer
 
 %changelog
+* Mon Dec 21 2026 Enteup contributors - 0.12.0-1
+- Four tabs at the bottom: Photos, Albums, Search, Backup. Albums has Favorites and Trash on
+  top; duplicates moved to Backup
+- Search: by year, month, album, file name or caption; filters for photos, videos, favorites
+- Built for aarch64
 * Mon Nov 23 2026 Enteup contributors - 0.11.0-5
 - The license text (GPL-3.0-or-later) is installed with the package
 

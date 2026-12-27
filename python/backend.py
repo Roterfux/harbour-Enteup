@@ -933,6 +933,11 @@ def cloud_memories(columns=4, only=-1):
     return _cloud.memories(columns, only=int(only))
 
 
+def cloud_search(text, kind="", columns=4):
+    """Photos matching the words and the filter (see Cloud.search)."""
+    return _cloud.search(text, kind, columns)
+
+
 def cloud_memory_covers():
     """The memories as title pictures for the top of the timeline (Cloud.memory_covers)."""
     return _cloud.memory_covers()

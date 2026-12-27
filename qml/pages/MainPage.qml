@@ -10,6 +10,7 @@ Page {
 
     readonly property bool canUpload: app.st.signedIn && app.st.albumId > 0
     property string notice: ""
+    readonly property int tabIndex: 3
 
     // back on this page: the space may have changed (at most once a minute)
     onStatusChanged: if (status === PageStatus.Active) app.refreshSpace(false)
@@ -52,7 +53,8 @@ Page {
 
     SilicaListView {
         id: view
-        anchors.fill: parent
+        anchors { left: parent.left; right: parent.right; top: parent.top; bottom: navBar.top }
+        clip: navBar.visible
         model: app.results
 
         PullDownMenu {
@@ -84,7 +86,7 @@ Page {
             spacing: Theme.paddingMedium
 
             PageHeader {
-                title: "Enteup"
+                title: app.st.signedIn ? qsTr("Backup") : "Enteup"
                 description: app.st.signedIn ? app.st.email : ""
             }
 
@@ -128,12 +130,6 @@ Page {
             }
 
             // ---- signed in
-            Button {
-                anchors.horizontalCenter: parent.horizontalCenter
-                visible: app.st.signedIn
-                text: qsTr("Browse photos in Ente")
-                onClicked: pageStack.push(Qt.resolvedUrl("CloudPage.qml"), { app: page.app })
-            }
             ValueButton {
                 visible: app.st.signedIn
                 label: qsTr("Main album")
@@ -270,6 +266,13 @@ Page {
                 text: qsTr("Free up space on the phone")
                 onClicked: pageStack.push(Qt.resolvedUrl("FreeUpPage.qml"), { app: page.app })
             }
+            Button {
+                anchors.horizontalCenter: parent.horizontalCenter
+                visible: app.st.signedIn
+                text: qsTr("Find duplicates in Ente")
+                onClicked: pageStack.push(Qt.resolvedUrl("CloudPage.qml"),
+                                          { app: page.app, mode: "duplicates" })
+            }
 
             // ---- progress
             ProgressBar {
@@ -325,5 +328,12 @@ Page {
         }
 
         VerticalScrollDecorator { }
+    }
+    NavBar {
+        id: navBar
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom }
+        visible: page.app.st.signedIn
+        current: page.tabIndex
+        app: page.app
     }
 }

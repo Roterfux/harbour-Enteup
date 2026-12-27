@@ -1627,6 +1627,34 @@ class Looking(Waiting):
         self.assertEqual([(r["kind"], r["ago"]) for r in alone if r["t"] == "d"], [("best", 3)])
         self.assertEqual(len(self.ids(alone)), cloud.BEST_COUNT)
 
+    def test_search(self):
+        import time
+        acc = self.account
+        self.sign_in()
+        backend.create_album("Holiday")
+        backend.wait()
+        a = acc.collections[-1]["id"]
+
+        def at(y, m, d):
+            return int(time.mktime((y, m, d, 10, 0, 0, 0, 0, -1)))
+        old = acc.add_file(a, b"1", "beach.jpg", taken=at(2023, 11, 5))
+        new = acc.add_file(a, b"2", "dog.jpg", taken=at(2024, 7, 1))
+        cloud_ = backend._cloud
+        cloud_.sync(backend._master(), 7, backend._keypair())
+        look = lambda text, kind="": self.ids(cloud_.search(text, kind))
+        self.assertEqual(look(""), [])
+        self.assertEqual(look("2023"), [old])
+        self.assertEqual(look("nov"), [old])
+        self.assertEqual(look("BEA"), [old])
+        self.assertEqual(look("holiday"), [new, old])
+        self.assertEqual(look("holiday 2024"), [new])
+        self.assertEqual(look("dog 2023"), [])
+        self.assertEqual(look("", "photo"), [new, old])
+        self.assertEqual(look("", "video"), [])
+        cloud_.set_favorite([old], True, backend._master())
+        cloud_.sync(backend._master(), 7, backend._keypair())
+        self.assertEqual(look("", "favorite"), [old])
+
     def test_big_tiles(self):
         items = [(i, 100, 0, 0, 0) for i in range(1, 8)]
         items[2] = (3, 100, 1, 1920, 1080)          # a landscape video
